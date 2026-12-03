@@ -20,6 +20,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { ActionTooltip } from '@/components/shared/ActionTooltip'
+import { MobilePageTabs } from '@/components/shared/MobilePageTabs'
 import { InteractiveCardFrame } from '@/components/shared/MotionPrimitives'
 import { ViewModeToggle } from '@/components/shared/ViewModeToggle'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -47,6 +48,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
+import { AiChatPanel } from '@/features/ai-assistant/AiChatPanel'
 import type { CatalogCourse } from '@/features/student/courses/student-courses-data'
 import { AtsScoreTab } from '@/features/student/helper-ai/AtsScoreTab'
 import { ResumeSourceControls } from '@/features/student/helper-ai/ResumeSourceControls'
@@ -61,7 +63,7 @@ import { FAST_TRANSITION } from '@/lib/motion'
 import { ROUTES } from '@/routes/paths'
 import type { StudentResume } from '@/types/student'
 
-export type HelperAiTab = 'gap-check' | 'suggestions' | 'ats-score'
+export type HelperAiTab = 'chat' | 'gap-check' | 'suggestions' | 'ats-score'
 
 interface HelperAiWorkspaceProps {
   activeTab: HelperAiTab
@@ -182,7 +184,32 @@ export function HelperAiWorkspace({
 
   return (
     <div className="flex flex-col gap-4 px-4 lg:px-6 md:gap-6">
-      <Tabs value={activeTab} className="flex flex-col gap-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (
+            value === 'chat' ||
+            value === 'gap-check' ||
+            value === 'suggestions' ||
+            value === 'ats-score'
+          ) {
+            onSwitchTab(value)
+          }
+        }}
+        className="flex flex-col gap-4"
+      >
+        <MobilePageTabs pathname={ROUTES.student.helperAi} />
+
+        <TabsContent value="chat">
+          <motion.div
+            key="helper-chat"
+            initial={{ opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={FAST_TRANSITION}
+          >
+            <AiChatPanel variant="page" />
+          </motion.div>
+        </TabsContent>
         <TabsContent value="gap-check">
           <motion.div
             key="helper-gap-check"
@@ -272,15 +299,17 @@ export function HelperAiWorkspace({
                       const isSelected = selectedRoleIds.includes(role.id)
                       const isGoal = goalRoleIdSet.has(role.id)
                       return (
-                        <button
+                        <Button
                           key={role.id}
                           type="button"
+                          size="xs"
+                          variant={isSelected ? 'default' : 'outline'}
                           onClick={() => onToggleTargetRole(role.id)}
-                          className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                          className={
                             isSelected
-                              ? 'border-primary bg-primary text-primary-foreground'
-                              : 'bg-background text-muted-foreground hover:text-foreground'
-                          }`}
+                              ? 'h-auto gap-1 py-1'
+                              : 'h-auto gap-1 py-1 text-muted-foreground hover:text-foreground'
+                          }
                         >
                           {isSelected ? (
                             <RiCheckLine className="size-3" />
@@ -289,7 +318,7 @@ export function HelperAiWorkspace({
                             {role.title}
                             {isGoal ? ' (Goal)' : ''}
                           </span>
-                        </button>
+                        </Button>
                       )
                     })}
                   </div>
@@ -457,20 +486,22 @@ export function HelperAiWorkspace({
                               key={gap.skill}
                               label={`Required by: ${gap.roleTitles.join(', ')}`}
                             >
-                              <button
+                              <Button
                                 type="button"
+                                variant="outline"
+                                size="xs"
                                 onClick={() =>
                                   onSelectGapForSuggestions(
                                     gap.skill.toLowerCase(),
                                   )
                                 }
-                                className="inline-flex items-center gap-1 rounded-md border border-primary/35 bg-primary/5 px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-primary/15"
+                                className="h-auto gap-1 border-primary/35 bg-primary/5 py-1 text-foreground hover:bg-primary/15"
                               >
                                 <span>{gap.skill}</span>
                                 <span className="text-[11px] opacity-80">
                                   ({gap.priorityCount})
                                 </span>
-                              </button>
+                              </Button>
                             </ActionTooltip>
                           ))}
                         </div>

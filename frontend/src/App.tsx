@@ -6,21 +6,26 @@ import { AppLayout } from '@/layouts/AppLayout'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { ROUTES } from '@/routes/paths'
 
-const LandingPage = lazy(() => import('@/pages/public/LandingPage'))
-const LoginPage = lazy(() => import('@/pages/public/LoginPage'))
-const RegisterPage = lazy(() => import('@/pages/public/RegisterPage'))
+const LandingPage = lazy(() => import('@/public/LandingPage'))
+const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
+const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage'))
 
 const StudentCoursesPage = lazy(() => import('@/pages/student/CoursesPage'))
 const StudentHelperAiPage = lazy(() => import('@/pages/student/HelperAiPage'))
 const StudentDashboardPage = lazy(() => import('@/pages/student/DashboardPage'))
 const StudentProfilePage = lazy(() => import('@/pages/student/ProfilePage'))
 const StudentAllRolesPage = lazy(() => import('@/pages/student/AllRolesPage'))
+const CommonFeedbackPage = lazy(() => import('@/pages/common/FeedbackPage'))
 
+const ProviderDashboardPage = lazy(
+  () => import('@/pages/provider/DashboardPage'),
+)
 const ProviderCoursesPage = lazy(() => import('@/pages/provider/CoursesPage'))
 const ProviderTrainersPage = lazy(() => import('@/pages/provider/TrainersPage'))
 const ProviderAllRolesPage = lazy(() => import('@/pages/provider/AllRolesPage'))
 const ProviderProfilePage = lazy(() => import('@/pages/provider/ProfilePage'))
 
+const AdminDashboardPage = lazy(() => import('@/pages/admin/DashboardPage'))
 const AdminPendingReviewPage = lazy(
   () => import('@/pages/admin/PendingReviewPage'),
 )
@@ -63,7 +68,15 @@ export function App() {
               path={ROUTES.student.allRoles}
               element={<StudentAllRolesPage />}
             />
+            <Route
+              path={ROUTES.student.feedback}
+              element={<CommonFeedbackPage />}
+            />
 
+            <Route
+              path={ROUTES.provider.dashboard}
+              element={<ProviderDashboardPage />}
+            />
             <Route
               path={ROUTES.provider.courses}
               element={<ProviderCoursesPage />}
@@ -80,7 +93,15 @@ export function App() {
               path={ROUTES.provider.profile}
               element={<ProviderProfilePage />}
             />
+            <Route
+              path={ROUTES.provider.feedback}
+              element={<CommonFeedbackPage />}
+            />
 
+            <Route
+              path={ROUTES.admin.dashboard}
+              element={<AdminDashboardPage />}
+            />
             <Route
               path={ROUTES.admin.pendingReview}
               element={<AdminPendingReviewPage />}
@@ -93,6 +114,10 @@ export function App() {
             <Route
               path={ROUTES.admin.courseProviders}
               element={<AdminCourseProvidersPage />}
+            />
+            <Route
+              path={ROUTES.admin.feedback}
+              element={<CommonFeedbackPage />}
             />
           </Route>
 

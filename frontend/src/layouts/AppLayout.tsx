@@ -9,37 +9,45 @@ import {
 import { motion } from 'framer-motion'
 import { Outlet, useLocation } from 'react-router-dom'
 
+import { AiChatProvider } from '@/components/ai-chat-provider'
 import { AppSidebar } from '@/components/app-sidebar'
 import { HeaderTabsProvider } from '@/components/header-tabs-provider'
 import { DashboardSkeleton } from '@/components/shared/DashboardSkeleton'
+import { GeminiViewportOverlay } from '@/components/shared/GeminiViewportOverlay'
 import { SiteHeader } from '@/components/site-header'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { AdminActivitySidebar } from '@/features/admin/sidebar/AdminActivitySidebar'
 import { AiAssistantSidebar } from '@/features/ai-assistant/AiAssistantSidebar'
+import { ProviderActivitySidebar } from '@/features/provider/sidebar/ProviderActivitySidebar'
+import { useAiChat } from '@/hooks/useAiChat'
 import { FAST_TRANSITION } from '@/lib/motion'
+import { readStoredBoolean, writeStoredBoolean } from '@/lib/utils'
+import {
+  getRoleFromPathname,
+  type DashboardRoleKey,
+} from '@/routes/navigation'
 
 interface LayoutProps {
   children?: ReactNode
 }
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)'
-const AI_SIDEBAR_STORAGE_KEY = 'skilltrack-ai-open'
+const AI_VIEW_STORAGE_KEY = 'skilltrack-ai-can-see-page'
 
-function readStoredAiOpen(fallback: boolean): boolean {
-  try {
-    const raw = localStorage.getItem(AI_SIDEBAR_STORAGE_KEY)
-    if (raw === 'true') return true
-    if (raw === 'false') return false
-  } catch {
-    // Ignore storage access errors
-  }
-  return fallback
+function getRightSidebarStorageKey(role: DashboardRoleKey): string {
+  return `skilltrack-right-sidebar-${role}-open`
 }
 
-function writeStoredAiOpen(open: boolean) {
-  try {
-    localStorage.setItem(AI_SIDEBAR_STORAGE_KEY, String(open))
-  } catch {
-    // Ignore storage access errors
+function readInitialRightSidebarMap(
+  initialDesktop: boolean,
+): Record<DashboardRoleKey, boolean> {
+  if (!initialDesktop) {
+    return { student: false, provider: false, admin: false }
+  }
+  return {
+    student: readStoredBoolean(getRightSidebarStorageKey('student'), true),
+    provider: readStoredBoolean(getRightSidebarStorageKey('provider'), true),
+    admin: readStoredBoolean(getRightSidebarStorageKey('admin'), true),
   }
 }
 
@@ -57,30 +65,50 @@ function getDesktopServerSnapshot() {
   return true
 }
 
-export function AppLayout({ children }: LayoutProps) {
+function AppLayoutShell({ children }: LayoutProps) {
   const { pathname } = useLocation()
+  const activeRole = getRoleFromPathname(pathname)
+  const { isThinking: aiThinking } = useAiChat()
   const isDesktop = useSyncExternalStore(
     subscribeDesktopMedia,
     getDesktopSnapshot,
     getDesktopServerSnapshot,
   )
-  const [aiOpen, setAiOpenState] = useState<boolean>(() => {
+  const [rightSidebarByRole, setRightSidebarByRole] = useState<
+    Record<DashboardRoleKey, boolean>
+  >(() => {
     const isInitialDesktop =
       typeof window !== 'undefined'
         ? window.matchMedia(DESKTOP_MEDIA_QUERY).matches
         : true
-    return isInitialDesktop ? readStoredAiOpen(true) : false
+    return readInitialRightSidebarMap(isInitialDesktop)
   })
+  const aiOpen = rightSidebarByRole[activeRole]
+  const [aiCanSeePage, setAiCanSeePageState] = useState<boolean>(() =>
+    readStoredBoolean(AI_VIEW_STORAGE_KEY, true),
+  )
 
   const setAiOpen = (next: boolean | ((prev: boolean) => boolean)) => {
-    setAiOpenState((prev) => {
-      const resolved = typeof next === 'function' ? next(prev) : next
+    setRightSidebarByRole((prev) => {
+      const current = prev[activeRole]
+      const resolved = typeof next === 'function' ? next(current) : next
       if (isDesktop) {
-        writeStoredAiOpen(resolved)
+        writeStoredBoolean(getRightSidebarStorageKey(activeRole), resolved)
       }
-      return resolved
+      return { ...prev, [activeRole]: resolved }
     })
   }
+
+  const toggleAiCanSeePage = () => {
+    setAiCanSeePageState((prev) => {
+      const next = !prev
+      writeStoredBoolean(AI_VIEW_STORAGE_KEY, next)
+      return next
+    })
+  }
+
+  const hasAiSidebar = activeRole === 'student'
+  const isAiWatchingPage = hasAiSidebar && aiOpen && aiCanSeePage
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -89,33 +117,47 @@ export function AppLayout({ children }: LayoutProps) {
         (event.metaKey || event.ctrlKey)
       ) {
         event.preventDefault()
-        setAiOpenState((prev) => {
-          const next = !prev
+        setRightSidebarByRole((prev) => {
+          const next = !prev[activeRole]
           if (isDesktop) {
-            writeStoredAiOpen(next)
+            writeStoredBoolean(getRightSidebarStorageKey(activeRole), next)
           }
-          return next
+          return { ...prev, [activeRole]: next }
         })
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isDesktop])
+  }, [activeRole, isDesktop])
 
   return (
     <SidebarProvider
       style={
         {
           '--sidebar-width': 'calc(var(--spacing) * 72)',
+          '--right-sidebar-width': 'calc(var(--spacing) * 80)',
           '--header-height': 'calc(var(--spacing) * 12)',
         } as CSSProperties
       }
     >
       <AppSidebar variant="inset" />
       <SidebarInset className={isDesktop && aiOpen ? 'min-w-0 lg:mr-0!' : 'min-w-0'}>
+        {hasAiSidebar ? (
+          <GeminiViewportOverlay
+            active={isAiWatchingPage}
+            thinking={aiThinking}
+          />
+        ) : null}
         <HeaderTabsProvider>
-          <SiteHeader aiOpen={aiOpen} onToggleAi={() => setAiOpen((prev) => !prev)} />
+          <SiteHeader
+            aiOpen={aiOpen}
+            onToggleAi={() => setAiOpen((prev) => !prev)}
+            showAiViewBadge={hasAiSidebar && aiOpen}
+            aiCanSeePage={aiCanSeePage}
+            aiThinking={aiThinking}
+            onToggleAiCanSeePage={hasAiSidebar ? toggleAiCanSeePage : undefined}
+          />
           <div className="flex flex-1 flex-col">
             <div className="@container/main mx-auto flex w-full max-w-7xl flex-1 flex-col gap-2">
               <motion.div
@@ -133,11 +175,35 @@ export function AppLayout({ children }: LayoutProps) {
           </div>
         </HeaderTabsProvider>
       </SidebarInset>
-      <AiAssistantSidebar
-        open={aiOpen}
-        isDesktop={isDesktop}
-        onOpenChange={setAiOpen}
-      />
+      {activeRole === 'provider' ? (
+        <ProviderActivitySidebar
+          open={aiOpen}
+          isDesktop={isDesktop}
+          onOpenChange={setAiOpen}
+        />
+      ) : activeRole === 'admin' ? (
+        <AdminActivitySidebar
+          open={aiOpen}
+          isDesktop={isDesktop}
+          onOpenChange={setAiOpen}
+        />
+      ) : (
+        <AiAssistantSidebar
+          open={aiOpen}
+          isDesktop={isDesktop}
+          onOpenChange={setAiOpen}
+          aiCanSeePage={aiCanSeePage}
+          onToggleAiCanSeePage={toggleAiCanSeePage}
+        />
+      )}
     </SidebarProvider>
+  )
+}
+
+export function AppLayout({ children }: LayoutProps) {
+  return (
+    <AiChatProvider>
+      <AppLayoutShell>{children}</AppLayoutShell>
+    </AiChatProvider>
   )
 }

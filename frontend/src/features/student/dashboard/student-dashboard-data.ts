@@ -1,4 +1,6 @@
+import { addDaysToDateKey } from '@/lib/calendar'
 import { CATALOG_CAREER_ROLES } from '@/features/student/roles/student-roles-data'
+import { ROUTES } from '@/routes/paths'
 import type { CareerRole } from '@/types/common'
 import type {
   AlternativeCourseOffer,
@@ -8,6 +10,19 @@ import type {
   StudentProject,
   StudentResume,
 } from '@/types/student'
+
+export type UpcomingEventKind = 'Exam' | 'Quiz' | 'Assessment' | 'Deadline'
+
+export interface StudentUpcomingItem {
+  id: string
+  title: string
+  courseOrContext: string
+  dateKey: string // YYYY-MM-DD
+  timeLabel: string
+  kind: UpcomingEventKind
+  route?: string
+  completed?: boolean
+}
 
 export interface StudyConsistencyPoint {
   date: string
@@ -55,15 +70,33 @@ export const INITIAL_SELECTED_ROLE_IDS = ['role-backend', 'role-fullstack']
 export const INITIAL_ENROLLMENTS: StudentEnrollment[] = [
   {
     id: 'enr-1',
-    courseId: 'course-spring-core',
-    courseName: 'Spring Boot 4 & Neon PostgreSQL',
-    providerName: 'Apex Cloud Academy',
+    courseId: 'course-spring-micro',
+    courseName: 'Spring Boot Microservices & System Design',
+    providerName: 'CraftCode Labs',
     status: 'COMPLETED',
     progressPercent: 100,
-    lastWatchedVideoId: 'vid-18',
-    lastWatchedVideoTitle: 'Module 18: Production Deployment & Monitoring',
+    lastWatchedVideoId: 'vid-42',
+    lastWatchedVideoTitle: 'Module 18: OpenTelemetry & SLA Budgets',
     certificateId: 'cert-1',
-    certificateUrl: 'https://skilltrack.local/certificates/spring-boot-4.pdf',
+    certificateUrl: 'https://skilltrack.local/certificates/spring-boot-micro.pdf',
+    kickReason: null,
+    rejoinRequested: false,
+    providerUntrusted: false,
+    trustAlertMessage: null,
+    remedyEligible: false,
+    remedyClaimedCourseName: null,
+  },
+  {
+    id: 'enr-5',
+    courseId: 'course-k8s-prod',
+    courseName: 'Kubernetes & Cloud-Native Microservices',
+    providerName: 'Apex Cloud Academy',
+    status: 'IN_PROGRESS',
+    progressPercent: 84,
+    lastWatchedVideoId: 'vid-k8s-4',
+    lastWatchedVideoTitle: 'Module 4: Canary Releases & Circuit Breakers on EKS',
+    certificateId: null,
+    certificateUrl: null,
     kickReason: null,
     rejoinRequested: false,
     providerUntrusted: false,
@@ -73,8 +106,8 @@ export const INITIAL_ENROLLMENTS: StudentEnrollment[] = [
   },
   {
     id: 'enr-2',
-    courseId: 'course-react-ts',
-    courseName: 'React 19, TypeScript & shadcn/ui Systems',
+    courseId: 'course-react-arch',
+    courseName: 'Production React & TypeScript Architecture',
     providerName: 'CraftCode Labs',
     status: 'IN_PROGRESS',
     progressPercent: 64,
@@ -111,12 +144,12 @@ export const INITIAL_ENROLLMENTS: StudentEnrollment[] = [
   {
     id: 'enr-4',
     courseId: 'course-k8s-sec',
-    courseName: 'Microservices Security & OAuth2',
+    courseName: 'Container Hardening & Kubernetes Security',
     providerName: 'SecOps Guild',
     status: 'KICKED',
     progressPercent: 52,
     lastWatchedVideoId: 'vid-07',
-    lastWatchedVideoTitle: 'Lesson 7: JWT Key Rotation',
+    lastWatchedVideoTitle: 'Lesson 7: RBAC Least Privilege & Key Rotation',
     certificateId: null,
     certificateUrl: null,
     kickReason:
@@ -131,30 +164,30 @@ export const INITIAL_ENROLLMENTS: StudentEnrollment[] = [
 
 export const ALTERNATIVE_COURSE_OFFERS: AlternativeCourseOffer[] = [
   {
-    id: 'alt-docker-pro',
-    courseName: 'Production Docker & Kubernetes Foundations',
-    providerName: 'Apex Cloud Academy',
+    id: 'course-cloud-foundations',
+    courseName: 'National Cloud & Linux Foundations',
+    providerName: 'National Skill Cloud Institute',
     matchedSkills: ['Docker', 'Linux', 'CI/CD'],
-    durationDays: 28,
+    durationDays: 25,
   },
   {
-    id: 'alt-cloud-native',
-    courseName: 'Cloud-Native Microservices & Containers',
-    providerName: 'CraftCode Labs',
-    matchedSkills: ['Docker', 'Microservices', 'REST APIs'],
-    durationDays: 35,
+    id: 'course-linux-sre',
+    courseName: 'Linux Diagnostics & Cloud Observability',
+    providerName: 'Apex Cloud Academy',
+    matchedSkills: ['Linux', 'Docker', 'Observability'],
+    durationDays: 21,
   },
 ]
 
 export const INITIAL_CERTIFICATES: StudentCertificate[] = [
   {
     id: 'cert-1',
-    title: 'Spring Boot 4 & Neon PostgreSQL Certified',
-    issuer: 'Apex Cloud Academy',
+    title: 'Spring Boot Microservices & System Design Certified',
+    issuer: 'CraftCode Labs',
     source: 'COURSE',
     issuedAt: '2026-10-14',
-    credentialUrl: 'https://skilltrack.local/certificates/spring-boot-4.pdf',
-    courseId: 'course-spring-core',
+    credentialUrl: 'https://skilltrack.local/certificates/spring-boot-micro.pdf',
+    courseId: 'course-spring-micro',
   },
   {
     id: 'cert-2',
@@ -205,3 +238,54 @@ export const INITIAL_RESUMES: StudentResume[] = [
     isPrimary: false,
   },
 ]
+
+export function buildInitialUpcomingItems(
+  referenceDate: Date = new Date(),
+): StudentUpcomingItem[] {
+  return [
+    {
+      id: 'up-exam-react-mod9',
+      title: 'Production React & TypeScript Module 9 Exam',
+      courseOrContext: 'Production React & TypeScript Architecture',
+      dateKey: addDaysToDateKey(referenceDate, 2),
+      timeLabel: '07:00 PM',
+      kind: 'Exam',
+      route: `${ROUTES.student.dashboard}?tab=enrolled`,
+    },
+    {
+      id: 'up-quiz-spring-rev',
+      title: 'Spring Boot Microservices Capstone Quiz',
+      courseOrContext: 'Spring Boot Microservices & System Design',
+      dateKey: addDaysToDateKey(referenceDate, 4),
+      timeLabel: '06:30 PM',
+      kind: 'Quiz',
+      route: `${ROUTES.student.dashboard}?tab=enrolled`,
+    },
+    {
+      id: 'up-assess-k8s-mock',
+      title: 'Cloud-Native Microservices Mock Assessment',
+      courseOrContext: 'Recommended Track Exam Prep',
+      dateKey: addDaysToDateKey(referenceDate, 6),
+      timeLabel: '11:00 AM',
+      kind: 'Assessment',
+      route: `${ROUTES.student.courses}?tab=recommended`,
+    },
+    {
+      id: 'up-deadline-ats',
+      title: 'Backend & Fullstack ATS Readiness Review',
+      courseOrContext: 'Helper AI Resume Target Check',
+      dateKey: addDaysToDateKey(referenceDate, 9),
+      timeLabel: '08:00 PM',
+      kind: 'Deadline',
+      route: `${ROUTES.student.helperAi}?tab=ats-score`,
+    },
+  ]
+}
+
+export function formatStudyDuration(totalMinutes: number): string {
+  const hours = Math.floor(totalMinutes / 60)
+  const mins = totalMinutes % 60
+  if (hours === 0) return `${mins}m`
+  if (mins === 0) return `${hours}h`
+  return `${hours}h ${mins}m`
+}

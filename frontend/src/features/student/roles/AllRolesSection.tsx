@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { AnimatePresence } from 'framer-motion'
 import {
   RiAddLine,
   RiAlertLine,
@@ -13,8 +14,12 @@ import {
 import { Link } from 'react-router-dom'
 
 import { ActionTooltip } from '@/components/shared/ActionTooltip'
+import { InteractiveCardFrame } from '@/components/shared/MotionPrimitives'
+import { ViewModeToggle } from '@/components/shared/ViewModeToggle'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { useViewMode } from '@/hooks/useViewMode'
 import {
   Card,
   CardAction,
@@ -43,12 +48,18 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { EvaluatedCatalogRole } from '@/features/student/roles/RoleDetailDialog'
-import type { CatalogCareerRole } from '@/features/student/roles/student-roles-data'
+import {
+  EXPERIENCE_LABELS,
+  PAY_LABELS,
+  matchesExperienceRange,
+  matchesPayRange,
+  type CatalogCareerRole,
+  type ExperienceFilter,
+  type PayRangeFilter,
+} from '@/features/student/roles/student-roles-data'
 import { ROUTES } from '@/routes/paths'
 
 type RoleSortOption = 'best-match' | 'pay-desc' | 'exp-asc' | 'fewest-gaps'
-type PayRangeFilter = 'all' | 'up-to-12' | '13-to-18' | '19-plus'
-type ExperienceFilter = 'all' | 'entry' | 'mid' | 'senior'
 type SkillStatusFilter = 'all' | 'missing' | 'covered'
 
 const SORT_LABELS: Record<RoleSortOption, string> = {
@@ -58,41 +69,10 @@ const SORT_LABELS: Record<RoleSortOption, string> = {
   'fewest-gaps': 'Fewest Gaps',
 }
 
-const PAY_LABELS: Record<PayRangeFilter, string> = {
-  all: 'All pay ranges',
-  'up-to-12': 'Up to 12 LPA',
-  '13-to-18': '13 to 18 LPA',
-  '19-plus': '19+ LPA',
-}
-
-const EXPERIENCE_LABELS: Record<ExperienceFilter, string> = {
-  all: 'All experience',
-  entry: '0 to 1 yr',
-  mid: '2 to 3 yrs',
-  senior: '4+ yrs',
-}
-
 const SKILL_STATUS_LABELS: Record<SkillStatusFilter, string> = {
   all: 'All skills',
   missing: 'Missing only',
   covered: 'Covered only',
-}
-
-function matchesPayRange(payLpa: number, range: PayRangeFilter): boolean {
-  if (range === 'up-to-12') return payLpa <= 12
-  if (range === '13-to-18') return payLpa >= 13 && payLpa <= 18
-  if (range === '19-plus') return payLpa >= 19
-  return true
-}
-
-function matchesExperienceRange(
-  experienceYears: number,
-  range: ExperienceFilter,
-): boolean {
-  if (range === 'entry') return experienceYears <= 1
-  if (range === 'mid') return experienceYears >= 2 && experienceYears <= 3
-  if (range === 'senior') return experienceYears >= 4
-  return true
 }
 
 interface AllRolesSectionProps {
@@ -118,6 +98,7 @@ export function AllRolesSection({
     useState<ExperienceFilter>('all')
   const [sortBy, setSortBy] = useState<RoleSortOption>('best-match')
   const [emptyAlertDismissed, setEmptyAlertDismissed] = useState(false)
+  const [viewMode, setViewMode] = useViewMode('student-all-roles-view')
 
   const [skillQuery, setSkillQuery] = useState('')
   const [skillStatusFilter, setSkillStatusFilter] =
@@ -492,30 +473,40 @@ export function AllRolesSection({
             </CardDescription>
           </div>
 
-          <Select
-            value={sortBy}
-            onValueChange={(value) => {
-              if (value) setSortBy(value as RoleSortOption)
-            }}
-          >
-            <SelectTrigger className="w-full sm:w-44" aria-label="Sort roles">
-              <SelectValue>
-                {(value: string | null) =>
-                  SORT_LABELS[(value as RoleSortOption) ?? 'best-match'] ??
-                  SORT_LABELS['best-match']
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectLabel>Sort By</SelectLabel>
-                <SelectItem value="best-match">Highest Match</SelectItem>
-                <SelectItem value="pay-desc">Highest Pay (LPA)</SelectItem>
-                <SelectItem value="exp-asc">Lowest Experience</SelectItem>
-                <SelectItem value="fewest-gaps">Fewest Gaps</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <Select
+              value={sortBy}
+              onValueChange={(value) => {
+                if (value) setSortBy(value as RoleSortOption)
+              }}
+            >
+              <SelectTrigger
+                className="w-full flex-1 sm:w-44 sm:flex-initial"
+                aria-label="Sort roles"
+              >
+                <SelectValue>
+                  {(value: string | null) =>
+                    SORT_LABELS[(value as RoleSortOption) ?? 'best-match'] ??
+                    SORT_LABELS['best-match']
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectLabel>Sort By</SelectLabel>
+                  <SelectItem value="best-match">Highest Match</SelectItem>
+                  <SelectItem value="pay-desc">Highest Pay (LPA)</SelectItem>
+                  <SelectItem value="exp-asc">Lowest Experience</SelectItem>
+                  <SelectItem value="fewest-gaps">Fewest Gaps</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <ViewModeToggle
+              value={viewMode}
+              onChange={setViewMode}
+              ariaLabel="Switch all roles layout"
+            />
+          </div>
         </div>
       </CardHeader>
 
@@ -536,14 +527,16 @@ export function AllRolesSection({
             />
             {searchQuery ? (
               <ActionTooltip label="Clear search">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-xs"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear role search"
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+                  className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   <RiCloseLine className="size-3.5" />
-                </button>
+                </Button>
               </ActionTooltip>
             ) : null}
           </div>
@@ -645,7 +638,7 @@ export function AllRolesSection({
               </AlertDescription>
             </Alert>
           )
-        ) : (
+        ) : viewMode === 'list' ? (
           <div className="rounded-lg border">
             <Table>
               <TableHeader>
@@ -666,12 +659,19 @@ export function AllRolesSection({
                   return (
                     <TableRow key={role.id}>
                       <TableCell className="max-w-sm whitespace-normal">
-                        <div className="flex items-center gap-2 font-medium">
-                          <span>{role.title}</span>
+                        <div className="flex flex-wrap items-center gap-2 font-medium">
+                          <Button
+                            type="button"
+                            variant="link"
+                            onClick={() => onInspectRole(entry)}
+                            className="h-auto p-0 text-left text-sm font-medium whitespace-normal text-foreground hover:text-primary"
+                          >
+                            {role.title}
+                          </Button>
                           {isGoal ? (
-                            <span className="text-xs font-medium text-primary">
+                            <Badge variant="secondary" className="text-[11px]">
                               Goal
-                            </span>
+                            </Badge>
                           ) : null}
                         </div>
                         <div className="mt-0.5 text-xs text-muted-foreground">
@@ -732,6 +732,111 @@ export function AllRolesSection({
                 })}
               </TableBody>
             </Table>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            <AnimatePresence mode="popLayout">
+              {filteredRoles.map((entry) => {
+                const { role, complied, percent } = entry
+                const isGoal = selectedRoleIds.has(role.id)
+
+                return (
+                  <InteractiveCardFrame
+                    key={role.id}
+                    className="flex flex-col justify-between gap-3 rounded-lg border bg-card p-4"
+                  >
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="outline">{role.category}</Badge>
+                            {isGoal ? (
+                              <Badge variant="secondary">Goal</Badge>
+                            ) : null}
+                          </div>
+                          <Button
+                            type="button"
+                            variant="link"
+                            onClick={() => onInspectRole(entry)}
+                            className="mt-2 block h-auto p-0 text-left text-sm font-semibold whitespace-normal text-foreground hover:text-primary"
+                          >
+                            {role.title}
+                          </Button>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="text-sm font-semibold text-foreground tabular-nums">
+                            {role.payLpa} LPA
+                          </div>
+                          <div className="text-[11px] text-muted-foreground tabular-nums">
+                            {role.experienceYears === 0
+                              ? 'Entry level'
+                              : `${role.experienceYears}+ yrs`}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1">
+                        {role.requiredSkills.map((skill) => {
+                          const covered = coveredSkillKeys.has(
+                            skill.trim().toLowerCase(),
+                          )
+                          return (
+                            <Badge
+                              key={skill}
+                              variant={covered ? 'secondary' : 'outline'}
+                              className="gap-1 text-[11px] font-normal"
+                            >
+                              {covered ? (
+                                <RiCheckLine className="size-3 text-primary" />
+                              ) : null}
+                              {skill}
+                            </Badge>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2.5">
+                      <div className="flex items-center gap-2">
+                        <Progress value={percent} className="h-1.5 w-16" />
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {complied.length}/{role.requiredSkills.length} (
+                          {percent}%)
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => onInspectRole(entry)}
+                        >
+                          Details
+                        </Button>
+                        <ActionTooltip
+                          label={
+                            isGoal
+                              ? `Remove ${role.title} from Goal Roles`
+                              : `Add ${role.title} to Goal Roles`
+                          }
+                        >
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant={isGoal ? 'secondary' : 'default'}
+                            onClick={() => onToggleGoalRole(role)}
+                          >
+                            {isGoal ? <RiCheckLine /> : <RiAddLine />}
+                            {isGoal ? 'Added' : 'Add Goal'}
+                          </Button>
+                        </ActionTooltip>
+                      </div>
+                    </div>
+                  </InteractiveCardFrame>
+                )
+              })}
+            </AnimatePresence>
           </div>
         )}
       </CardContent>
